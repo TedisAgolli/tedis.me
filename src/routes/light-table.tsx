@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
   ArrowLeft,
+  ArrowUpRight,
   Camera,
   Eraser,
   Hand,
+  Info,
   Layers,
   PenTool,
   Plus,
@@ -294,6 +296,7 @@ function LightTablePage() {
 
   const [mode, setMode] = useState<InteractionMode>('overlap')
   const [trayOpen, setTrayOpen] = useState(false)
+  const [infoOpen, setInfoOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const [markerColor, setMarkerColor] = useState<string>(MARKER_COLORS[0].hex)
@@ -517,6 +520,7 @@ function LightTablePage() {
 
       if (e.key === 'Escape') {
         setTrayOpen(false)
+        setInfoOpen(false)
         return
       }
 
@@ -683,6 +687,7 @@ function LightTablePage() {
 
     setHasInteracted(true)
     if (trayOpen) setTrayOpen(false)
+    if (infoOpen) setInfoOpen(false)
 
     // Draw mode: translucent marker ink (auto-attaches to clear Acetate sheets if under cursor!) or Eraser
     if (world.mode === 'draw' && e.button === 0 && !e.altKey) {
@@ -1020,7 +1025,85 @@ function LightTablePage() {
         >
           <Camera className="h-3.5 w-3.5" />
         </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            playClick('toggle')
+            setInfoOpen((v) => !v)
+          }}
+          className={`inline-flex items-center rounded-full p-1.5 transition-colors ${
+            infoOpen
+              ? 'bg-neutral-900 text-white'
+              : 'text-neutral-500 hover:bg-black/5 hover:text-neutral-950'
+          }`}
+          title="About Light Table & controls"
+          aria-label="About Light Table & controls"
+        >
+          <Info className="h-3.5 w-3.5" />
+        </button>
       </div>
+
+      {/* Minimal Gallery Wall Placard (SFMOMA attribution + controls) */}
+      {infoOpen ? (
+        <div className="fixed right-4 top-14 z-30 w-[290px] max-w-[calc(100vw-2rem)] rounded-2xl border border-black/[0.08] bg-white/95 p-4 text-neutral-800 shadow-[0_16px_44px_rgba(0,0,0,0.11)] backdrop-blur-xl">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="font-mono-hw text-[9.5px] font-semibold uppercase tracking-[0.14em] text-neutral-400">
+                Gallery Placard
+              </div>
+              <h2 className="mt-0.5 text-sm font-bold tracking-tight text-neutral-950">
+                Light Table
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setInfoOpen(false)}
+              className="rounded-full p-1 text-neutral-400 transition-colors hover:bg-black/5 hover:text-neutral-700"
+              aria-label="Close info"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <p className="mt-2 text-xs leading-relaxed text-neutral-600">
+            Inspired by the interactive backlit light table installation at the{' '}
+            <a
+              href="https://www.sfmoma.org"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 font-medium text-neutral-900 underline decoration-neutral-300 underline-offset-2 transition-colors hover:decoration-neutral-900"
+            >
+              <span>San Francisco Museum of Modern Art</span>
+              <ArrowUpRight className="h-3 w-3" />
+            </a>
+            . Glide translucent acrylic shapes, mix light, and play.
+          </p>
+
+          <div className="mt-3 space-y-1.5 border-t border-black/[0.06] pt-3 font-mono-hw text-[10px] text-neutral-500">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-neutral-800">Tab</span>
+              <span>Overlap / Push mode</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-neutral-800">A or ⌘K</span>
+              <span>Quick-add pieces</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-neutral-800">Right-click drag</span>
+              <span>Stand edge &amp; balance</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-neutral-800">Scroll · D</span>
+              <span>Spin · Draw markers</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-neutral-800">Space · R</span>
+              <span>Scatter · Reset</span>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* Subtle non-blocking camera notice toast */}
       {cameraNotice ? (
