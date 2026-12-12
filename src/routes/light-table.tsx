@@ -6,7 +6,6 @@ import {
   Eraser,
   Hand,
   Layers,
-  Music2,
   PenTool,
   Plus,
   RotateCcw,
@@ -300,7 +299,6 @@ function LightTablePage() {
   const [markerColor, setMarkerColor] = useState<string>(MARKER_COLORS[0].hex)
   const [drawEraser, setDrawEraser] = useState(false)
   const [handCursor, setHandCursor] = useState(true)
-  const [colorChords, setColorChords] = useState(false)
   const [sfx, setSfx] = useState(() => isSfxEnabled())
   const [cameraActive, setCameraActive] = useState(false)
   const [cameraNotice, setCameraNotice] = useState<string | null>(null)
@@ -327,12 +325,6 @@ function LightTablePage() {
       worldRef.current.mode = mode
     }
   }, [mode])
-
-  useEffect(() => {
-    if (worldRef.current) {
-      worldRef.current.colorChordsEnabled = colorChords
-    }
-  }, [colorChords])
 
   // Autofocus search bar whenever Add modal opens
   useEffect(() => {
@@ -456,7 +448,6 @@ function LightTablePage() {
       if (!worldRef.current) {
         const w0 = createInitialWorld(width, height)
         w0.mode = mode
-        w0.colorChordsEnabled = colorChords
         worldRef.current = w0
         setPieceCount(w0.pieces.length)
       } else {
@@ -609,7 +600,6 @@ function LightTablePage() {
       if (e.key === 'r' || e.key === 'R') {
         const fresh = createInitialWorld(world.width, world.height)
         fresh.mode = world.mode
-        fresh.colorChordsEnabled = world.colorChordsEnabled
         worldRef.current = fresh
         setSelectedPieceId(null)
         setPieceCount(fresh.pieces.length)
@@ -854,7 +844,6 @@ function LightTablePage() {
     if (!world) return
     const fresh = createInitialWorld(world.width, world.height)
     fresh.mode = mode
-    fresh.colorChordsEnabled = colorChords
     worldRef.current = fresh
     setSelectedPieceId(null)
     setPieceCount(fresh.pieces.length)
@@ -1006,27 +995,6 @@ function LightTablePage() {
           aria-label="Toggle hand cursor"
         >
           <Hand className="h-3.5 w-3.5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            playClick('toggle')
-            setColorChords((v) => !v)
-          }}
-          className={`inline-flex items-center rounded-full p-1.5 transition-colors ${
-            colorChords
-              ? 'bg-neutral-900/10 text-neutral-950'
-              : 'text-neutral-500 hover:bg-black/5 hover:text-neutral-900'
-          }`}
-          title={
-            colorChords
-              ? 'Turn off color-overlap chimes'
-              : 'Play harmonic chimes when colors overlap'
-          }
-          aria-label="Toggle color chimes"
-        >
-          <Music2 className="h-3.5 w-3.5" />
         </button>
 
         <button
