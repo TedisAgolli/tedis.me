@@ -160,6 +160,7 @@ export interface TablePusher {
   prevY: number
   vx: number
   vy: number
+  movedDist: number
   radius: number
   strength: number
 }
@@ -1588,17 +1589,34 @@ function pointInPolygon(pt: Vec2, poly: Vec2[]): boolean {
   return inside
 }
 
-export function hitTestPiece(p: TablePiece, wx: number, wy: number): boolean {
+export function hitTestPiece(
+  p: TablePiece,
+  wx: number,
+  wy: number,
+  extraPad = 0,
+): boolean {
   const local = worldToLocal(p, wx, wy)
-  const pad = p.kind === 'marble' ? 10 : 6
+  const basePad =
+    p.kind === 'marble' ||
+    p.kind === 'paperclip' ||
+    p.kind === 'key' ||
+    p.kind === 'folded-arch'
+      ? 12
+      : 7
+  const pad = basePad + extraPad
+
   if (p.kind === 'disc' || p.kind === 'marble' || p.kind === 'moire-rings') {
     const r = p.w * 0.5 + pad
     return local.x * local.x + local.y * local.y <= r * r
   }
   if (p.kind === 'ring') {
     const outer = p.w * 0.5 + pad
-    const inner = Math.max(0, p.w * 0.5 - p.wallThickness - pad)
     const d2 = local.x * local.x + local.y * local.y
+    if (extraPad > 0) {
+      // Forgiving pass: allow grabbing anywhere within outer ring halo
+      return d2 <= outer * outer
+    }
+    const inner = Math.max(0, p.w * 0.5 - p.wallThickness - pad)
     return d2 <= outer * outer && d2 >= inner * inner
   }
   const poly = getLocalPolygon(p)
@@ -1618,10 +1636,28 @@ export function findTopPieceAt(
   wy: number,
 ): TablePiece | null {
   const sorted = [...world.pieces].sort((a, b) => b.zIndex - a.zIndex)
+
+  // Pass 1: Direct interior hit (top-most wins so overlapping layers always pick cleanly)
   for (const p of sorted) {
-    if (hitTestPiece(p, wx, wy)) return p
+    if (hitTestPiece(p, wx, wy, 0)) return p
   }
-  return null
+
+  // Pass 2: Forgiving halo (~20px around any edge) — pick the closest nearby piece
+  // so slightly missing an edge grabs it cleanly instead of pushing it away!
+  let best: TablePiece | null = null
+  let bestDistSq = Infinity
+  for (const p of sorted) {
+    if (!hitTestPiece(p, wx, wy, 18)) continue
+    const dx = wx - p.x
+    const dy = wy - p.y
+    const edgeDist = Math.max(0, Math.hypot(dx, dy) - Math.min(p.w, p.h) * 0.5)
+    const score = edgeDist * edgeDist
+    if (score < bestDistSq) {
+      bestDistSq = score
+      best = p
+    }
+  }
+  return best
 }
 
 export function bringToFront(world: TableWorld, piece: TablePiece) {
@@ -1639,7 +1675,14 @@ export function startPointerInteraction(
   if (hit) {
     bringToFront(world, hit)
     world.selectedId = hit.id
-    const localAnchor = worldToLocal(hit, x, y)
+    const rawLocal = worldToLocal(hit, x, y)
+    // Clamp grab anchor cleanly onto the shape's boundary if grabbed from the forgiving halo
+    const hw = hit.w * 0.5
+    const hh = hit.h * 0.5
+    const localAnchor = {
+      x: Math.max(-hw, Math.min(hw, rawLocal.x)),
+      y: Math.max(-hh, Math.min(hh, rawLocal.y)),
+    }
     const edgeStand = Boolean(opts?.edgeStand) && hit.kind !== 'marble'
     hit.bounceCount = 0
     hit.wobblePrecess = 0
@@ -1697,7 +1740,8 @@ export function startPointerInteraction(
     prevY: y,
     vx: 0,
     vy: 0,
-    radius: 34,
+    movedDist: 0,
+    radius: 26,
     strength: 1,
   })
   return 'push'
@@ -1810,6 +1854,7 @@ export function movePointerInteraction(
 
   const pusher = world.pushers.get(pointerId)
   if (pusher) {
+    pusher.movedDist += Math.hypot(x - pusher.x, y - pusher.y)
     pusher.prevX = pusher.x
     pusher.prevY = pusher.y
     pusher.x = x
@@ -2350,10 +2395,12 @@ export function stepWorld(world: TableWorld, dtRaw: number) {
       p.omega *= Math.exp(-5.5 * h)
     }
 
-    // 2. Hand-sweep pusher collisions
+    // 2. Hand-sweep pusher collisions (only activate once the user actually sweeps across open glass!)
     for (const pusher of world.pushers.values()) {
+      if (pusher.movedDist < 8) continue
+      const ramp = Math.min(1, (pusher.movedDist - 8) / 18)
       const pushSpeed = Math.hypot(pusher.vx, pusher.vy)
-      const dynRadius = pusher.radius + Math.min(18, pushSpeed * 0.014)
+      const dynRadius = (pusher.radius + Math.min(16, pushSpeed * 0.012)) * ramp
 
       for (const p of world.pieces) {
         if (grabbedIds.has(p.id)) continue
