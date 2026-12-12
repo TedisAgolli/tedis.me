@@ -2277,10 +2277,15 @@ function resolveCollision(
     b.omega += rbCrossT * jt * invInertiaB * 0.75
   }
 
-  const cascadeTime = Math.max(a.pushActiveTimer, b.pushActiveTimer)
-  if (cascadeTime > 0.05) {
-    a.pushActiveTimer = Math.max(a.pushActiveTimer, cascadeTime * 0.85)
-    b.pushActiveTimer = Math.max(b.pushActiveTimer, cascadeTime * 0.85)
+  if (aGrabbed || bGrabbed) {
+    a.pushActiveTimer = Math.max(a.pushActiveTimer, 0.75)
+    b.pushActiveTimer = Math.max(b.pushActiveTimer, 0.75)
+  } else {
+    const cascadeTime = Math.max(a.pushActiveTimer, b.pushActiveTimer)
+    if (cascadeTime > 0.05) {
+      a.pushActiveTimer = Math.max(a.pushActiveTimer, cascadeTime * 0.85)
+      b.pushActiveTimer = Math.max(b.pushActiveTimer, cascadeTime * 0.85)
+    }
   }
 
   const impactSpeed = Math.abs(velAlongNormal)
@@ -2422,7 +2427,7 @@ export function stepWorld(world: TableWorld, dtRaw: number) {
           p.pitchVel = -2.0
         }
 
-        const pushFactor = p.plane === 'sheet' ? 0.35 : 0.92
+        const pushFactor = p.plane === 'sheet' ? 0.82 : 0.92
         p.x += contact.nx * contact.depth * pushFactor
         p.y += contact.ny * contact.depth * pushFactor
 
@@ -2431,7 +2436,7 @@ export function stepWorld(world: TableWorld, dtRaw: number) {
         const vn = relVx * contact.nx + relVy * contact.ny
         if (vn < 0) {
           const impulseMag =
-            -(1.25 * vn) * (p.plane === 'sheet' ? 0.38 : 0.95)
+            -(1.25 * vn) * (p.plane === 'sheet' ? 0.85 : 0.95)
           p.vx += contact.nx * impulseMag
           p.vy += contact.ny * impulseMag
 
@@ -2450,14 +2455,12 @@ export function stepWorld(world: TableWorld, dtRaw: number) {
       }
     }
 
-    // 3. Piece-to-piece rigid-body collisions
+    // 3. Piece-to-piece rigid-body collisions (includes sheets like the big cyan sheet & wire mesh!)
     const n = world.pieces.length
     for (let i = 0; i < n; i++) {
       const a = world.pieces[i]
       for (let j = i + 1; j < n; j++) {
         const b = world.pieces[j]
-        if (a.plane !== b.plane) continue
-        if (a.plane === 'sheet') continue
         if (Math.abs(a.z - b.z) > 42) continue
 
         const aGrabbed = grabbedIds.has(a.id)
@@ -2468,8 +2471,19 @@ export function stepWorld(world: TableWorld, dtRaw: number) {
           (a.kind === 'marble' && b.kind === 'comb') ||
           (b.kind === 'marble' && a.kind === 'comb')
 
+        const eitherMoving =
+          a.vx * a.vx + a.vy * a.vy > 144 || b.vx * b.vx + b.vy * b.vy > 144
+        const bothSheetsStatic =
+          a.plane === 'sheet' &&
+          b.plane === 'sheet' &&
+          !aGrabbed &&
+          !bGrabbed &&
+          !eitherMoving &&
+          a.pushActiveTimer <= 0 &&
+          b.pushActiveTimer <= 0
+
         const shouldCollide =
-          effectivePushMode ||
+          (effectivePushMode && !bothSheetsStatic && (aGrabbed || bGrabbed || eitherMoving || a.pushActiveTimer > 0 || b.pushActiveTimer > 0 || (a.plane === 'block' && b.plane === 'block'))) ||
           marbleCollide ||
           (!aGrabbed &&
             !bGrabbed &&
