@@ -122,14 +122,16 @@ function RootLayout() {
         </Link>
 
         <div className="flex items-center gap-2">
-          <Link
-            to="/writing"
-            onClick={() => playClick('press')}
-            data-active={pathname.startsWith('/writing') ? 'true' : undefined}
-            className="hw-key no-underline"
-          >
-            WRITING
-          </Link>
+          {import.meta.env.DEV ? (
+            <Link
+              to="/writing"
+              onClick={() => playClick('press')}
+              data-active={pathname.startsWith('/writing') ? 'true' : undefined}
+              className="hw-key no-underline"
+            >
+              WRITING
+            </Link>
+          ) : null}
           <Link
             to="/favorites"
             onClick={() => playClick('press')}
