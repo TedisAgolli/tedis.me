@@ -1,26 +1,40 @@
-import { isSfxEnabled } from './sound'
+import { getSharedAudioContext, isSfxEnabled } from './sound'
 
-let ctx: AudioContext | null = null
 let noiseBuffer: AudioBuffer | null = null
+let masterBus: GainNode | null = null
+let masterBusCtx: AudioContext | null = null
 let lastClinkTime = 0
 let lastRubTime = 0
 let lastChordTime = 0
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined' || !isSfxEnabled()) return null
-  if (!ctx) {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext
-    if (AudioCtx) {
-      ctx = new AudioCtx()
-    }
+  return getSharedAudioContext()
+}
+
+function getOutput(audio: AudioContext): AudioNode {
+  if (!masterBus || masterBusCtx !== audio) {
+    masterBus = audio.createGain()
+    // Gentle boost so delicate acrylic taps & clinks read clearly on mobile phone speakers too
+    masterBus.gain.value = 1.85
+    masterBus.connect(audio.destination)
+    masterBusCtx = audio
   }
-  if (ctx && ctx.state === 'suspended') {
-    void ctx.resume()
+  return masterBus
+}
+
+function runWhenReady(audio: AudioContext, fn: (out: AudioNode) => void) {
+  const out = getOutput(audio)
+  if (audio.state === 'running') {
+    fn(out)
+  } else {
+    void audio
+      .resume()
+      .then(() => {
+        if (audio.state === 'running') fn(out)
+      })
+      .catch(() => {})
   }
-  return ctx
 }
 
 function getNoiseBuffer(audio: AudioContext): AudioBuffer {
@@ -44,23 +58,25 @@ export function playAcrylicLift(mass = 1) {
   const audio = getAudioContext()
   if (!audio) return
 
-  const now = audio.currentTime
-  const baseFreq = Math.max(540, Math.min(1350, 980 / Math.sqrt(Math.max(0.35, mass))))
+  runWhenReady(audio, (out) => {
+    const now = audio.currentTime
+    const baseFreq = Math.max(540, Math.min(1350, 980 / Math.sqrt(Math.max(0.35, mass))))
 
-  const osc = audio.createOscillator()
-  const gain = audio.createGain()
-  osc.type = 'sine'
-  osc.frequency.setValueAtTime(baseFreq * 0.88, now)
-  osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.26, now + 0.028)
+    const osc = audio.createOscillator()
+    const gain = audio.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(baseFreq * 0.88, now)
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.26, now + 0.028)
 
-  gain.gain.setValueAtTime(0.0001, now)
-  gain.gain.linearRampToValueAtTime(0.024, now + 0.005)
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.036)
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.linearRampToValueAtTime(0.024, now + 0.005)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.036)
 
-  osc.connect(gain)
-  gain.connect(audio.destination)
-  osc.start(now)
-  osc.stop(now + 0.04)
+    osc.connect(gain)
+    gain.connect(out)
+    osc.start(now)
+    osc.stop(now + 0.04)
+  })
 }
 
 /**
@@ -94,7 +110,7 @@ export function playAcrylicSettle(mass = 1, speed = 0) {
 
   osc1.connect(gain)
   osc2.connect(gain)
-  gain.connect(audio.destination)
+  gain.connect(getOutput(audio))
 
   osc1.start(now)
   osc2.start(now)
@@ -114,7 +130,7 @@ export function playAcrylicSettle(mass = 1, speed = 0) {
 
   noise.connect(filter)
   filter.connect(noiseGain)
-  noiseGain.connect(audio.destination)
+  noiseGain.connect(getOutput(audio))
   noise.start(now)
   noise.stop(now + 0.025)
 }
@@ -169,7 +185,7 @@ export function playAcrylicClink(
 
   osc1.connect(gain)
   osc2.connect(gain)
-  gain.connect(audio.destination)
+  gain.connect(getOutput(audio))
 
   osc1.start(now)
   osc2.start(now)
@@ -193,7 +209,7 @@ export function playMetalClink(impactSpeed: number) {
   master.gain.setValueAtTime(0.0001, now)
   master.gain.linearRampToValueAtTime(0.012 + norm * 0.026, now + 0.0015)
   master.gain.exponentialRampToValueAtTime(0.0001, now + 0.14)
-  master.connect(audio.destination)
+  master.connect(getOutput(audio))
 
   for (let i = 0; i < freqs.length; i++) {
     const osc = audio.createOscillator()
@@ -236,7 +252,7 @@ export function playMarbleClack(impactSpeed: number) {
 
   osc1.connect(gain)
   osc2.connect(gain)
-  gain.connect(audio.destination)
+  gain.connect(getOutput(audio))
   osc1.start(now)
   osc2.start(now)
   osc1.stop(now + 0.032)
@@ -282,7 +298,7 @@ export function playAcrylicDrop(
 
   osc1.connect(gain)
   osc2.connect(gain)
-  gain.connect(audio.destination)
+  gain.connect(getOutput(audio))
   osc1.start(now)
   osc2.start(now)
   osc1.stop(now + 0.072)
@@ -301,7 +317,7 @@ export function playAcrylicDrop(
 
   noise.connect(filter)
   filter.connect(noiseGain)
-  noiseGain.connect(audio.destination)
+  noiseGain.connect(getOutput(audio))
   noise.start(now)
   noise.stop(now + 0.03)
 }
@@ -336,7 +352,7 @@ export function playAcrylicWobbleTap(
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.026)
 
   osc.connect(gain)
-  gain.connect(audio.destination)
+  gain.connect(getOutput(audio))
   osc.start(now)
   osc.stop(now + 0.03)
 
@@ -353,7 +369,7 @@ export function playAcrylicWobbleTap(
 
   noise.connect(filter)
   filter.connect(noiseGain)
-  noiseGain.connect(audio.destination)
+  noiseGain.connect(getOutput(audio))
   noise.start(now)
   noise.stop(now + 0.018)
 }
@@ -386,7 +402,7 @@ export function playFeltRub(speed = 120) {
 
   noise.connect(filter)
   filter.connect(gain)
-  gain.connect(audio.destination)
+  gain.connect(getOutput(audio))
   noise.start(now)
   noise.stop(now + 0.1)
 }
@@ -430,7 +446,7 @@ export function playColorOverlapChord(seedHash: number) {
     osc.connect(gain)
     overtone.connect(otGain)
     otGain.connect(gain)
-    gain.connect(audio.destination)
+    gain.connect(getOutput(audio))
 
     osc.start(now + i * 0.035)
     overtone.start(now + i * 0.035)
@@ -455,7 +471,7 @@ export function playBalanceChime() {
   gain.gain.linearRampToValueAtTime(0.018, now + 0.015)
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35)
   osc.connect(gain)
-  gain.connect(audio.destination)
+  gain.connect(getOutput(audio))
   osc.start(now)
   osc.stop(now + 0.38)
 }
@@ -479,7 +495,7 @@ export function playAcrylicPop() {
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055)
 
   osc.connect(gain)
-  gain.connect(audio.destination)
+  gain.connect(getOutput(audio))
   osc.start(now)
   osc.stop(now + 0.06)
 }

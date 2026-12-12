@@ -45,7 +45,7 @@ import {
   type TableWorld,
 } from '../lib/lightTableEngine'
 import { renderLightTable } from '../lib/lightTableRenderer'
-import { isSfxEnabled, playClick, setSfxEnabled } from '../lib/sound'
+import { isSfxEnabled, playClick, setSfxEnabled, unlockAudio } from '../lib/sound'
 
 export const Route = createFileRoute('/light-table')({
   component: LightTablePage,
@@ -680,6 +680,7 @@ function LightTablePage() {
   }
 
   function handlePointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
+    unlockAudio()
     const world = worldRef.current
     if (!world) return
     e.currentTarget.setPointerCapture(e.pointerId)
