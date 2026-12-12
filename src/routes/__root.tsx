@@ -96,13 +96,16 @@ function RootLayout() {
     if (next) playClick('toggle')
   }
 
+  const isImmersiveRoute =
+    pathname === '/light-table' || pathname.startsWith('/light-table/')
+
   const isImmersivePost = (() => {
     if (!pathname.startsWith('/writing/')) return false
     const slug = pathname.slice('/writing/'.length).replace(/\/$/, '')
     return Boolean(getPostBySlug(slug)?.theme)
   })()
 
-  if (isImmersivePost) {
+  if (isImmersivePost || isImmersiveRoute) {
     return <Outlet />
   }
 

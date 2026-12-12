@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CommuteTileGeneratorRouteImport } from './routes/commute-tile-generator'
 import { Route as FavoritesRouteImport } from './routes/favorites'
+import { Route as LightTableRouteImport } from './routes/light-table'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as WritingIndexRouteImport } from './routes/writing.index'
 import { Route as WritingSlugRouteImport } from './routes/writing.$slug'
@@ -29,6 +30,11 @@ const CommuteTileGeneratorRoute = CommuteTileGeneratorRouteImport.update({
 const FavoritesRoute = FavoritesRouteImport.update({
   id: '/favorites',
   path: '/favorites',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LightTableRoute = LightTableRouteImport.update({
+  id: '/light-table',
+  path: '/light-table',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProjectsRoute = ProjectsRouteImport.update({
@@ -51,6 +57,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/commute-tile-generator': typeof CommuteTileGeneratorRoute
   '/favorites': typeof FavoritesRoute
+  '/light-table': typeof LightTableRoute
   '/projects': typeof ProjectsRoute
   '/writing/$slug': typeof WritingSlugRoute
   '/writing/': typeof WritingIndexRoute
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/commute-tile-generator': typeof CommuteTileGeneratorRoute
   '/favorites': typeof FavoritesRoute
+  '/light-table': typeof LightTableRoute
   '/projects': typeof ProjectsRoute
   '/writing/$slug': typeof WritingSlugRoute
   '/writing': typeof WritingIndexRoute
@@ -68,6 +76,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/commute-tile-generator': typeof CommuteTileGeneratorRoute
   '/favorites': typeof FavoritesRoute
+  '/light-table': typeof LightTableRoute
   '/projects': typeof ProjectsRoute
   '/writing/$slug': typeof WritingSlugRoute
   '/writing/': typeof WritingIndexRoute
@@ -78,6 +87,7 @@ export interface FileRouteTypes {
     | '/'
     | '/commute-tile-generator'
     | '/favorites'
+    | '/light-table'
     | '/projects'
     | '/writing/$slug'
     | '/writing/'
@@ -86,6 +96,7 @@ export interface FileRouteTypes {
     | '/'
     | '/commute-tile-generator'
     | '/favorites'
+    | '/light-table'
     | '/projects'
     | '/writing/$slug'
     | '/writing'
@@ -94,6 +105,7 @@ export interface FileRouteTypes {
     | '/'
     | '/commute-tile-generator'
     | '/favorites'
+    | '/light-table'
     | '/projects'
     | '/writing/$slug'
     | '/writing/'
@@ -103,6 +115,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CommuteTileGeneratorRoute: typeof CommuteTileGeneratorRoute
   FavoritesRoute: typeof FavoritesRoute
+  LightTableRoute: typeof LightTableRoute
   ProjectsRoute: typeof ProjectsRoute
   WritingSlugRoute: typeof WritingSlugRoute
   WritingIndexRoute: typeof WritingIndexRoute
@@ -129,6 +142,13 @@ declare module '@tanstack/react-router' {
       path: '/favorites'
       fullPath: '/favorites'
       preLoaderRoute: typeof FavoritesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/light-table': {
+      id: '/light-table'
+      path: '/light-table'
+      fullPath: '/light-table'
+      preLoaderRoute: typeof LightTableRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/projects': {
@@ -159,6 +179,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CommuteTileGeneratorRoute: CommuteTileGeneratorRoute,
   FavoritesRoute: FavoritesRoute,
+  LightTableRoute: LightTableRoute,
   ProjectsRoute: ProjectsRoute,
   WritingSlugRoute: WritingSlugRoute,
   WritingIndexRoute: WritingIndexRoute,
